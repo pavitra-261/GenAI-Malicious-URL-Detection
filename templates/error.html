@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Error {{ error_code }} | Security System{% endblock %}
+
+{% block content %}
+<div class="container" style="text-align: center; padding: 60px 0;">
+    <div style="font-size: 5rem; font-family: var(--font-mono); font-weight: 800; color: var(--risk-critical); line-height: 1; margin-bottom: 16px;">
+        {{ error_code }}
+    </div>
+    <h2 style="font-size: 1.8rem; margin-bottom: 12px;">{{ error_message }}</h2>
+    <p style="color: var(--text-secondary); max-width: 500px; margin: 0 auto 30px; font-size: 0.95rem;">
+        An unexpected condition occurred or the requested security resource could not be located.
+    </p>
+    <a href="{{ url_for('index') }}" class="btn-scan" style="display: inline-flex; text-decoration: none;">
+        Return to Scanner Home
+    </a>
+</div>
+{% endblock %}

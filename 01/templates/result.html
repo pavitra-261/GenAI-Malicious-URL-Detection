@@ -1,0 +1,462 @@
+{% extends "base.html" %}
+
+{% block title %}Threat Analysis Report | {{ submitted_url }}{% endblock %}
+
+{% block content %}
+<div class="container">
+
+    <!-- Result Header -->
+    <div class="result-header">
+        <div class="url-display">
+            <div class="url-display-label">Exact Target URL Analyzed:</div>
+            <div class="url-text">{{ submitted_url }}</div>
+        </div>
+        <div class="result-actions">
+            <a href="{{ url_for('index') }}" class="btn-secondary">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                    <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+                <span>Scan Another URL</span>
+            </a>
+            <a href="{{ url_for('history_page') }}" class="btn-secondary">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+                <span>Scan History</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- URL Component Breakdown Header Card -->
+    <div class="feature-table-card" style="margin-bottom: 24px; padding: 18px 24px;">
+        <h4 style="font-size: 0.95rem; color: var(--text-muted); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px;">
+            Target URL Structural Breakdown
+        </h4>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px;">
+            <div>
+                <span style="font-size: 0.75rem; color: var(--text-muted); display: block;">Protocol</span>
+                <strong style="color: #60a5fa; font-family: var(--font-mono); font-size: 0.95rem;">{{ url_components.protocol }}://</strong>
+            </div>
+            <div>
+                <span style="font-size: 0.75rem; color: var(--text-muted); display: block;">Target Domain</span>
+                <strong style="color: #fff; font-family: var(--font-mono); font-size: 0.95rem;">{{ url_components.registered_domain if url_components.registered_domain else url_components.hostname }}</strong>
+            </div>
+            <div>
+                <span style="font-size: 0.75rem; color: var(--text-muted); display: block;">Subdomain</span>
+                <strong style="color: var(--text-secondary); font-family: var(--font-mono); font-size: 0.95rem;">{{ url_components.subdomain if url_components.subdomain else '[None]' }}</strong>
+            </div>
+            <div>
+                <span style="font-size: 0.75rem; color: var(--text-muted); display: block;">Top-Level Domain (TLD)</span>
+                <strong style="color: #ffd166; font-family: var(--font-mono); font-size: 0.95rem;">.{{ url_components.tld if url_components.tld else '[None]' }}</strong>
+            </div>
+            <div>
+                <span style="font-size: 0.75rem; color: var(--text-muted); display: block;">Path</span>
+                <strong style="color: var(--text-secondary); font-family: var(--font-mono); font-size: 0.95rem; word-break: break-all;">{{ url_components.path }}</strong>
+            </div>
+            {% if url_components.port %}
+            <div>
+                <span style="font-size: 0.75rem; color: var(--text-muted); display: block;">Port</span>
+                <strong style="color: #ffb703; font-family: var(--font-mono); font-size: 0.95rem;">{{ url_components.port }}</strong>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Security Warning Banner (When Final Result is Unsafe) -->
+    {% if risk_info.final_verdict == 'Unsafe' %}
+    <div class="warning-banner">
+        <div class="warning-banner-icon">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/>
+            </svg>
+        </div>
+        <div>
+            <h4 style="font-size: 1.05rem; margin-bottom: 4px; color: #ff0055;">DEFENSIVE SECURITY WARNING — FINAL RESULT: UNSAFE</h4>
+            <p style="font-size: 0.92rem; color: #ffcdd2;">
+                This URL has been assessed as <strong>UNSAFE</strong> by Google Gemini independent threat analysis. Suspicious structural characteristics or threat indicators were detected. Do not submit passwords, payment credentials, personal information, or one-time codes on this site.
+            </p>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Primary Assessment Grid -->
+    <div class="overview-grid">
+        
+        <!-- Card 1: ML Classification (Informational Only) -->
+        <div class="overview-card">
+            <div class="overview-card-label" style="color: #93c5fd;">ML Classification (Informational)</div>
+            <div style="margin-bottom: 8px;">
+                {% if ml_result.verdict == 'Safe' %}
+                <span class="prediction-badge prediction-legitimate" style="font-size: 1rem; padding: 6px 14px;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
+                    </svg>
+                    Safe
+                </span>
+                {% else %}
+                <span class="prediction-badge prediction-malicious" style="font-size: 1rem; padding: 6px 14px;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+                    </svg>
+                    Unsafe
+                </span>
+                {% endif %}
+            </div>
+            <div class="score-display" style="margin-top: 10px;">
+                <span style="font-size: 0.85rem; color: var(--text-muted);">ML Probability: </span>
+                <strong style="color: #fff; margin-left: 6px; font-family: var(--font-mono); font-size: 1.1rem;">{{ ml_result.confidence }}%</strong>
+            </div>
+            <div class="progress-bar-bg" style="margin-top: 8px;">
+                <div class="progress-bar-fill" style="width: {{ ml_result.confidence }}%; background: {% if ml_result.verdict == 'Safe' %}var(--risk-low){% else %}var(--risk-critical){% endif %};"></div>
+            </div>
+            <div style="font-size: 0.74rem; color: var(--text-muted); margin-top: 10px;">
+                Engine: RandomForestClassifier (Informational Only)
+            </div>
+        </div>
+
+        <!-- Card 2: Gemini AI Classification (Independent Engine) -->
+        <div class="overview-card">
+            <div class="overview-card-label" style="color: #a78bfa;">Gemini AI Classification</div>
+            {% if gemini_result.available %}
+            <div style="margin-bottom: 8px;">
+                {% if gemini_result.verdict == 'Safe' %}
+                <span class="prediction-badge prediction-legitimate" style="font-size: 1rem; padding: 6px 14px;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
+                    </svg>
+                    Safe
+                </span>
+                {% else %}
+                <span class="prediction-badge prediction-malicious" style="font-size: 1rem; padding: 6px 14px;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+                    </svg>
+                    Unsafe
+                </span>
+                {% endif %}
+            </div>
+            <div class="score-display" style="margin-top: 10px;">
+                <span style="font-size: 0.85rem; color: var(--text-muted);">Gemini Risk Score: </span>
+                <strong style="color: #fff; margin-left: 6px; font-family: var(--font-mono); font-size: 1.1rem;">{{ gemini_result.risk_score }}/100</strong>
+            </div>
+            <div class="progress-bar-bg" style="margin-top: 8px;">
+                <div class="progress-bar-fill" style="width: {{ gemini_result.risk_score }}%; background: {% if gemini_result.risk_score >= 50 %}var(--risk-critical){% else %}var(--risk-low){% endif %};"></div>
+            </div>
+            <div style="font-size: 0.74rem; color: var(--text-muted); margin-top: 10px;">
+                Threat Category: <strong>{{ gemini_result.threat_category }}</strong>
+            </div>
+            {% else %}
+            <div style="margin-bottom: 8px;">
+                <span class="prediction-badge" style="background: rgba(148, 163, 184, 0.15); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.3);">
+                    Gemini unavailable
+                </span>
+            </div>
+            <div class="score-display" style="margin-top: 10px;">
+                <span style="font-size: 0.85rem; color: var(--text-muted);">Gemini Risk Score: </span>
+                <strong style="color: #94a3b8; margin-left: 6px; font-family: var(--font-mono);">Not available</strong>
+            </div>
+            <div style="font-size: 0.76rem; color: var(--text-muted); margin-top: 10px; line-height: 1.4;">
+                API quota exceeded or offline.
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Card 3: FINAL RESULT (Decided Strictly by Gemini) -->
+        <div class="overview-card" style="border: 1px solid rgba(0, 255, 157, 0.3); background: rgba(15, 23, 42, 0.75);">
+            <div class="overview-card-label" style="color: var(--cyber-cyan); font-weight: 700; letter-spacing: 1px;">FINAL RESULT</div>
+            <div style="margin-bottom: 8px;">
+                {% if risk_info.gemini_available and risk_info.final_verdict == 'Safe' %}
+                <span class="prediction-badge prediction-legitimate" style="font-size: 1.15rem; padding: 8px 18px;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
+                    </svg>
+                    Safe
+                </span>
+                {% elif risk_info.gemini_available and risk_info.final_verdict == 'Unsafe' %}
+                <span class="prediction-badge prediction-malicious" style="font-size: 1.15rem; padding: 8px 18px;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+                    </svg>
+                    Unsafe
+                </span>
+                {% else %}
+                <span class="prediction-badge" style="background: rgba(148, 163, 184, 0.15); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.3); font-size: 1.05rem; padding: 6px 14px;">
+                    Gemini unavailable
+                </span>
+                {% endif %}
+            </div>
+            <div style="font-size: 0.8rem; color: #cbd5e1; margin-top: 10px; line-height: 1.4;">
+                {% if risk_info.gemini_available %}
+                Decided by: <strong>Google Gemini AI</strong> (Independent Engine)
+                <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 4px;">ML classification is informational only</div>
+                {% else %}
+                Final verdict cannot be determined. ML is informational only.
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Card 4: Assessed Risk Score & Tier -->
+        <div class="overview-card">
+            <div class="overview-card-label">Assessed Risk Score & Tier</div>
+            {% if risk_info.score is not none %}
+            <div class="score-display">
+                <span class="score-number" style="color: {{ risk_info.color }};">
+                    {{ risk_info.score }}
+                </span>
+                <span class="score-max">/ 100</span>
+            </div>
+            <div class="progress-bar-bg">
+                <div class="progress-bar-fill" style="width: {{ risk_info.score }}%; background: {{ risk_info.color }};"></div>
+            </div>
+            <div style="margin-top: 10px;">
+                <span class="risk-badge {{ risk_info.badge_class }}">
+                    <span style="width: 8px; height: 8px; border-radius: 50%; background: currentColor;"></span>
+                    {{ risk_info.level }}
+                </span>
+            </div>
+            {% else %}
+            <div class="score-display">
+                <strong style="color: #94a3b8; font-family: var(--font-mono); font-size: 1.25rem;">Unavailable</strong>
+            </div>
+            <div style="margin-top: 10px;">
+                <span class="risk-badge" style="background: rgba(148, 163, 184, 0.15); color: #94a3b8;">
+                    Gemini Offline
+                </span>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Verdict Disagreement Banner (when ML and Gemini differ) -->
+    {% if risk_info.disagreement %}
+    <div style="margin-bottom: 20px; padding: 14px 20px; border-radius: 10px; background: rgba(251, 133, 0, 0.1); border: 1px solid rgba(251, 133, 0, 0.4); display: flex; align-items: flex-start; gap: 12px;">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="#fb8500" style="flex-shrink: 0; margin-top: 2px;">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>
+        </svg>
+        <div>
+            <strong style="color: #fb8500; font-size: 0.95rem;">ML / Gemini Disagreement</strong>
+            <p style="font-size: 0.88rem; color: #e2e8f0; margin-top: 4px; line-height: 1.5;">
+                <strong>ML Classification:</strong> {{ ml_result.verdict }} ({{ ml_result.confidence }}%) &nbsp;|&nbsp; 
+                <strong>Gemini Classification:</strong> {{ gemini_result.verdict }} (Risk: {{ gemini_result.risk_score }}/100)<br>
+                The Machine Learning model and Google Gemini AI produced different assessments. In accordance with system architecture, Google Gemini's independent evaluation serves as the <strong>FINAL RESULT ({{ risk_info.final_verdict }})</strong>. The ML classification is displayed separately for informational purposes only.
+            </p>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Section: Generative AI Threat Intelligence Explanation -->
+    <div class="ai-section">
+        <div class="ai-header">
+            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                <h3 style="font-size: 1.25rem;">Gemini AI Threat Intelligence Layer</h3>
+                <span class="ai-badge">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14.5v-9l6 4.5-6 4.5z"/>
+                    </svg>
+                    {{ gemini_result.source }}
+                </span>
+            </div>
+            {% if scanned_at %}
+            <span style="font-size: 0.8rem; color: var(--text-muted); font-family: var(--font-mono);">
+                Scanned: {{ scanned_at }}
+            </span>
+            {% endif %}
+        </div>
+
+        {% if gemini_result.available %}
+        <!-- Gemini Available: Show Real Explanation & Details -->
+        <div class="ai-summary-box" style="margin-bottom: 20px;">
+            <div style="font-size: 0.85rem; color: #93c5fd; font-weight: 700; margin-bottom: 6px; text-transform: uppercase;">
+                AI Threat Explanation (Target: {{ submitted_url }})
+            </div>
+            <div style="color: #e2e8f0; line-height: 1.5; font-size: 0.95rem;">
+                {{ gemini_result.explanation }}
+            </div>
+        </div>
+
+        <div class="ai-details-grid">
+            <!-- Card 1: Threat Category -->
+            <div class="ai-card">
+                <div class="ai-card-title" style="color: #60a5fa;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>
+                    </svg>
+                    Threat Category
+                </div>
+                <div style="font-size: 1.15rem; font-weight: 700; color: #fff; margin-bottom: 6px;">
+                    {{ gemini_result.threat_category }}
+                </div>
+                <p style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.4;">
+                    Evaluated dynamically by Gemini from the exact URL string structure and patterns.
+                </p>
+            </div>
+
+            <!-- Card 2: AI Defensive Recommendation -->
+            <div class="ai-card">
+                <div class="ai-card-title" style="color: #69f0ae;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
+                    </svg>
+                    Recommendation
+                </div>
+                <div style="font-size: 0.92rem; color: #e2e8f0; line-height: 1.5;">
+                    {{ gemini_result.recommendation }}
+                </div>
+            </div>
+
+            <!-- Card 3: Detected Suspicious Indicators -->
+            <div class="ai-card" style="grid-column: 1 / -1;">
+                <div class="ai-card-title" style="color: #ffd166;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/>
+                    </svg>
+                    Observed Threat Indicators & Evidence
+                </div>
+                <ul class="ai-list">
+                    {% if gemini_result.indicators %}
+                        {% for item in gemini_result.indicators %}
+                        <li>{{ item }}</li>
+                        {% endfor %}
+                    {% else %}
+                        <li>No deceptive or malicious indicators detected in the submitted URL.</li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+        {% else %}
+        <!-- Gemini Unavailable State -->
+        <div style="padding: 24px; border-radius: 10px; background: rgba(30, 41, 59, 0.6); border: 1px dashed rgba(148, 163, 184, 0.3); text-align: center;">
+            <div style="font-size: 1.1rem; font-weight: 700; color: #94a3b8; margin-bottom: 8px;">
+                Gemini Threat Intelligence Unavailable
+            </div>
+            <p style="font-size: 0.88rem; color: var(--text-muted); max-width: 600px; margin: 0 auto; line-height: 1.5;">
+                The Google Gemini API is currently offline, unconfigured, or quota-limited (HTTP 429). The system did not fabricate an artificial AI explanation or risk score. The primary verdict above is produced strictly by the trained Random Forest classifier.
+            </p>
+        </div>
+        {% endif %}
+
+        <!-- HTTPS Protocol Note -->
+        <div style="margin-top: 20px; padding: 12px 18px; border-radius: 8px; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); font-size: 0.84rem; color: #93c5fd; display: flex; align-items: flex-start; gap: 10px;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="flex-shrink: 0; margin-top: 2px;">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>
+            </svg>
+            <div>
+                <strong>Defensive Architecture Note:</strong> The system performs string and lexical feature extraction on the submitted URL without opening, fetching, or crawling the remote server. HTTPS encrypts communication in transit; it does not guarantee domain safety.
+            </div>
+        </div>
+    </div>
+
+    <!-- Extracted URL Security Features Table -->
+    <div class="feature-table-card">
+        <h3 style="font-size: 1.15rem; margin-bottom: 18px; display: flex; align-items: center; gap: 10px;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="color: var(--cyber-cyan);">
+                <path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/>
+            </svg>
+            Extracted URL Security Features (Lexical Analysis)
+        </h3>
+
+        <div class="table-responsive">
+            <table class="cyber-table">
+                <thead>
+                    <tr>
+                        <th>Security Feature</th>
+                        <th>Observed Value</th>
+                        <th>Security Implication</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>URL Length</strong></td>
+                        <td class="mono">{{ features.url_length }} chars</td>
+                        <td>{{ 'Abnormally long (>100 chars)' if features.url_length > 100 else 'Standard length' }}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Hostname</strong></td>
+                        <td class="mono">{{ features.hostname if features.hostname else '[No Hostname]' }}</td>
+                        <td>{{ 'Hostname length: ' ~ features.hostname_length ~ ' chars' }}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Protocol (HTTPS / TLS)</strong></td>
+                        <td>
+                            {% if features.is_https == 1 %}
+                            <span class="feature-tag-no">HTTPS (Transport Encrypted)</span>
+                            {% else %}
+                            <span class="feature-tag-yes">Insecure HTTP</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ 'Transport encrypted' if features.is_https == 1 else 'Lacks transit encryption' }}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Raw IP Address as Host</strong></td>
+                        <td>
+                            {% if features.is_ip_address == 1 %}
+                            <span class="feature-tag-yes">YES (Raw IP Detected)</span>
+                            {% else %}
+                            <span class="feature-tag-no">NO (Standard Domain)</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ 'High risk: IP bypasses DNS reputation' if features.is_ip_address == 1 else 'Benign DNS-based host' }}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Subdomain Count</strong></td>
+                        <td class="mono">{{ features.num_subdomains }} subdomains</td>
+                        <td>{{ 'Excessive subdomains (common in phishing)' if features.num_subdomains >= 3 else 'Standard domain hierarchy' }}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>URL Shortening Service</strong></td>
+                        <td>
+                            {% if features.is_shortened_url == 1 %}
+                            <span class="feature-tag-yes">YES (Shortened Link)</span>
+                            {% else %}
+                            <span class="feature-tag-no">NO</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ 'Obfuscates true destination' if features.is_shortened_url == 1 else 'Direct URL' }}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>High-Abuse TLD</strong></td>
+                        <td>
+                            {% if features.is_suspicious_tld == 1 %}
+                            <span class="feature-tag-yes">YES (.{{ features.tld }})</span>
+                            {% else %}
+                            <span class="feature-tag-no">Standard (.{{ features.tld if features.tld else 'none' }})</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ 'TLD frequently abused in fraud campaigns' if features.is_suspicious_tld == 1 else 'Standard registry TLD' }}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Security / Auth Keywords</strong></td>
+                        <td>
+                            {% if features.has_suspicious_keywords == 1 %}
+                            <span class="feature-tag-yes">Detected ({{ features.matched_keywords|join(', ') }})</span>
+                            {% else %}
+                            <span class="feature-tag-no">None Detected</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ 'Possible credential harvesting targeting auth workflows' if features.has_suspicious_keywords == 1 else 'No prominent credential keywords' }}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>@ Symbol in URL</strong></td>
+                        <td>
+                            {% if features.has_at_symbol == 1 %}
+                            <span class="feature-tag-yes">YES (@ symbol detected)</span>
+                            {% else %}
+                            <span class="feature-tag-no">NO</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ 'Abuses browser credential syntax' if features.has_at_symbol == 1 else 'Normal URL syntax' }}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Hex/URL-Encoded Chars</strong></td>
+                        <td class="mono">{{ features.count_encoded_chars }} encoded chars</td>
+                        <td>{{ 'Possible obfuscation technique' if features.count_encoded_chars > 2 else 'Normal encoding' }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

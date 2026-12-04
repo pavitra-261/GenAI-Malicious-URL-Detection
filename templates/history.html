@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+
+{% block title %}Scan History Log | Malicious URL Threat Analysis{% endblock %}
+
+{% block content %}
+<div class="container">
+
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
+        <div>
+            <h2 style="font-size: 2rem; margin-bottom: 6px;">Scan History Log</h2>
+            <p style="color: var(--text-secondary); font-size: 0.95rem;">
+                Historical record of all analyzed URL endpoints stored in database.
+            </p>
+        </div>
+
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button id="export-csv-btn" class="btn-secondary">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>Export CSV</span>
+            </button>
+            <button id="export-json-btn" class="btn-secondary">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>Export JSON</span>
+            </button>
+            {% if scans %}
+            <button id="clear-history-trigger" class="btn-secondary" style="border-color: rgba(255, 0, 85, 0.4); color: #ff708f;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+                <span>Clear History</span>
+            </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Search & Filter Controls -->
+    <div class="filter-bar">
+        <div class="search-box">
+            <div class="search-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+            </div>
+            <input type="text" id="history-search" class="search-input" placeholder="Search by URL, brand, status, risk tier...">
+        </div>
+
+        <div class="filter-pills">
+            <button type="button" class="filter-btn active" data-filter="all">All Scans</button>
+            <button type="button" class="filter-btn" data-filter="safe">Safe</button>
+            <button type="button" class="filter-btn" data-filter="unsafe">Unsafe</button>
+            <button type="button" class="filter-btn" data-filter="high-risk">High Risk</button>
+        </div>
+    </div>
+
+    <!-- History Data Table -->
+    <div class="feature-table-card">
+        <div class="table-responsive">
+            <table id="history-table" class="cyber-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Target URL</th>
+                        <th>ML Prediction</th>
+                        <th>Gemini AI</th>
+                        <th>Likely Platform</th>
+                        <th>Risk Score</th>
+                        <th>Risk Tier</th>
+                        <th>Scan Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if scans %}
+                        {% for s in scans %}
+                        <tr 
+                            data-url="{{ s.url }}" 
+                            data-prediction="{{ s.prediction }}" 
+                            data-level="{{ s.risk_level }}" 
+                            data-score="{{ s.risk_score }}"
+                            data-confidence="{{ s.confidence }}"
+                            data-platform="{{ s.likely_platform }}"
+                            data-date="{{ s.scanned_at_str }}"
+                        >
+                            <td class="mono" style="color: var(--text-muted);">{{ s.id }}</td>
+                            <td class="mono" style="max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                {{ s.url }}
+                            </td>
+                            <td>
+                                {% set pred_lower = s.prediction.lower() %}
+                                {% if pred_lower in ('safe', 'legitimate', 'good', 'benign') %}
+                                <span class="sample-tag safe">SAFE</span>
+                                {% else %}
+                                <span class="sample-tag phish">UNSAFE</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% set gemini_cls = (s.gemini_classification or '')|lower %}
+                                {% if gemini_cls in ('safe', 'legitimate', 'benign') %}
+                                <span class="sample-tag safe">SAFE</span>
+                                {% elif gemini_cls in ('unsafe', 'malicious', 'phishing', 'dangerous', 'suspicious') %}
+                                <span class="sample-tag phish">UNSAFE</span>
+                                {% else %}
+                                <span class="sample-tag" style="background: rgba(148, 163, 184, 0.15); color: #94a3b8;">N/A</span>
+                                {% endif %}
+                            </td>
+                            <td style="font-weight: 600;">
+                                {% if s.likely_platform and s.likely_platform != 'None' %}
+                                <span style="color: #ff0055;">{{ s.likely_platform }}</span>
+                                {% else %}
+                                <span style="color: var(--text-muted);">None</span>
+                                {% endif %}
+                            </td>
+                            <td class="mono font-weight-bold">{{ s.risk_score }}/100</td>
+                            <td>
+                                <span class="risk-badge {% if 'critical' in s.risk_level.lower() %}risk-critical{% elif 'high' in s.risk_level.lower() %}risk-high{% elif 'medium' in s.risk_level.lower() %}risk-medium{% else %}risk-low{% endif %}" style="padding: 3px 8px; font-size: 0.75rem;">
+                                    {{ s.risk_level }}
+                                </span>
+                            </td>
+                            <td style="font-size: 0.82rem; color: var(--text-muted);">{{ s.scanned_at_str }}</td>
+                            <td>
+                                <a href="{{ url_for('view_scan_by_id', scan_id=s.id) }}" class="btn-secondary" style="padding: 4px 10px; font-size: 0.78rem;">
+                                    Report
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="9" style="text-align: center; color: var(--text-muted); padding: 40px;">
+                                No scan history records found in database.
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- Clear History Confirmation Modal -->
+<div id="clear-modal" class="modal-overlay">
+    <div class="modal-card">
+        <h3 style="font-size: 1.25rem; color: #ff0055; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/>
+            </svg>
+            Clear Scan History
+        </h3>
+        <p style="color: var(--text-secondary); font-size: 0.92rem; line-height: 1.5;">
+            Are you sure you want to permanently delete all scan records from the database? This action cannot be undone.
+        </p>
+        <div class="modal-actions">
+            <button id="cancel-modal-btn" type="button" class="btn-secondary">Cancel</button>
+            <form action="{{ url_for('clear_history_route') }}" method="POST">
+                <button type="submit" class="btn-scan" style="background: var(--risk-critical); color: #fff; padding: 10px 20px;">
+                    Yes, Clear History
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
